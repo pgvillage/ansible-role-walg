@@ -5,7 +5,7 @@
 - name: Prepare
   hosts: all
   vars:
-    pgvillage_repo: https://repo.pgvillage.org/yum/v0.3.9
+    pgvillage_repo: https://repo.pgvillage.org/yum/stable
   tasks:
     - name: Add the pgvillage package repo, so the role installs wal-g-pg by name
       ansible.builtin.yum_repository:
