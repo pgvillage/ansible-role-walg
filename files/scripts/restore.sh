@@ -261,4 +261,10 @@ fi
 
 echo "Starting restored PostgreSQL instance from $PGRESTORE"
 
-"$PGBIN/pg_ctl" start -D "$PGRESTORE"
+# -w: wait until the instance accepts connections (or PGCTLTIMEOUT passes), also on PostgreSQL < 10.
+# -l: the server's own output goes to a log file instead of our stdout. Without it the server keeps our stdout open,
+# so a pipe (restore.sh | tee ...) or a caller that reads stdout until EOF hangs.
+STARTLOG="$PGRESTORE/log/restore_start.log"
+[ -d "$PGRESTORE/log" ] || mkdir -m 0700 "$PGRESTORE/log"
+echo "Startup log: $STARTLOG"
+"$PGBIN/pg_ctl" start -w -D "$PGRESTORE" -l "$STARTLOG"
