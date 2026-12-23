@@ -288,6 +288,79 @@
       changed_when: false
       failed_when: nobackup.rc == 0 or 'not found in backup-list' not in nobackup.stderr
 
+    # delete.sh: the bucket has a full backup with two deltas. Add two full backups and a delta on the last one, then
+    # apply both count settings, each with its own config on the same bucket
+    - name: Create a configuration for each of the count retention settings
+      ansible.builtin.copy:
+        dest: "/etc/default/wal-g-{{ item.cluster }}"
+        content: >-
+          {{
+            config_files.results[0].content | b64decode |
+            regex_replace('(?m)^WALG_RETENTION_DAYS=.*$', 'WALG_RETENTION_DAYS=') |
+            regex_replace('(?m)^' ~ item.setting ~ '=.*$', item.setting ~ '=' ~ item.keep)
+          }}
+        mode: "0644"
+      loop:
+        - { cluster: keepfull, setting: WALG_RETENTION_FULL_BACKUPS, keep: 2 }
+        - { cluster: keepbackups, setting: WALG_RETENTION_BACKUPS, keep: 1 }
+
+    - name: Make two full backups and a delta backup
+      become: true
+      become_user: postgres
+      ansible.builtin.shell: |
+        set -e
+        eval "$(sed '/#/d;s/^/export /' /etc/default/wal-g-molecule)"
+        "$WALG_BIN" backup-push --full "$PGDATA"
+        "$WALG_BIN" backup-push --full "$PGDATA"
+        "$WALG_BIN" backup-push "$PGDATA"
+      changed_when: true
+
+    - name: List the backups before deleting
+      become: true
+      become_user: postgres
+      ansible.builtin.command: /opt/wal-g/scripts/list-backups.sh molecule
+      register: before_delete
+      changed_when: false
+
+    - name: Keep two full backups (WALG_RETENTION_FULL_BACKUPS)
+      become: true
+      become_user: postgres
+      ansible.builtin.command: /opt/wal-g/scripts/delete.sh keepfull
+      changed_when: true
+
+    - name: List the backups after keeping two full backups
+      become: true
+      become_user: postgres
+      ansible.builtin.command: /opt/wal-g/scripts/list-backups.sh molecule
+      register: after_keepfull
+      changed_when: false
+
+    # The one backup to keep is the delta, so its full backup has to stay too
+    - name: Keep one backup (WALG_RETENTION_BACKUPS)
+      become: true
+      become_user: postgres
+      ansible.builtin.command: /opt/wal-g/scripts/delete.sh keepbackups
+      changed_when: true
+
+    - name: List the backups after keeping one backup
+      become: true
+      become_user: postgres
+      ansible.builtin.command: /opt/wal-g/scripts/list-backups.sh molecule
+      register: after_keepbackups
+      changed_when: false
+
+    - name: Check that only the older backups were deleted
+      ansible.builtin.assert:
+        that:
+          - names_before | length == 6
+          - names_keepfull == names_before[3:]
+          - names_keepbackups == names_before[4:]
+        fail_msg: "before: {{ names_before }}, keepfull: {{ names_keepfull }}, keepbackups: {{ names_keepbackups }}"
+      vars:
+        names_before: "{{ before_delete.stdout_lines | select('match', '^base_') | map('split') | map('first') | list }}"
+        names_keepfull: "{{ after_keepfull.stdout_lines | select('match', '^base_') | map('split') | map('first') | list }}"
+        names_keepbackups: "{{ after_keepbackups.stdout_lines | select('match', '^base_') | map('split') | map('first') | list }}"
+
 # An old package installed wal-g in /usr/local/bin, while the scripts call
 # walg_bin (/usr/bin/wal-g-pg). Simulate that by moving the binary away: the
 # install tasks must fail with a clear message.
