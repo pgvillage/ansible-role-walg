@@ -172,7 +172,7 @@
       become: true
       become_user: postgres
       ansible.builtin.command: >-
-        psql -X -At -h /var/run/postgresql -p 15432 -d postgres
+        psql -X -At -h /var/run/postgresql -p 18432 -d postgres
         -c "SELECT pg_is_in_recovery(), string_agg(step, ',' ORDER BY xid) FROM restore_test"
       register: restored
       until: restored.stdout is match('^f[|]')
@@ -188,7 +188,7 @@
     - name: Read the log directory of the restored instance
       become: true
       become_user: postgres
-      ansible.builtin.command: psql -X -At -h /var/run/postgresql -p 15432 -d postgres -c "SHOW log_directory"
+      ansible.builtin.command: psql -X -At -h /var/run/postgresql -p 18432 -d postgres -c "SHOW log_directory"
       register: restored_logdir
       changed_when: false
       failed_when: restored_logdir.stdout != 'log'
@@ -221,7 +221,7 @@
       become: true
       become_user: postgres
       ansible.builtin.command: >-
-        psql -X -At -h /var/run/postgresql -p 15432 -d postgres
+        psql -X -At -h /var/run/postgresql -p 18432 -d postgres
         -c "SELECT pg_is_in_recovery(), string_agg(step, ',' ORDER BY xid) FROM restore_test"
       register: restored_full
       until: restored_full.stdout is match('^f[|]')
