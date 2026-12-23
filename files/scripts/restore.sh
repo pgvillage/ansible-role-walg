@@ -80,6 +80,7 @@ latest_backup() {
 #                           the dataRestoreCommand of a stolon point in time recovery (restore.yml of PgVillage), where
 #                           the stolon keeper sets the recovery settings and starts PostgreSQL itself.
 #   RESTORE_WALDIR=<dir>    make pg_wal a symlink to this (empty) directory, as the stolon keeper does with --wal-dir
+#   PGRESTOREPORT=<port>    port of an instance restored outside PGDATA (default: PGPORT + 13000)
 #   RESTORE_DRY_RUN=1       only print the backup it would restore (RESTORE_BACKUP=<name>) and stop
 #
 
@@ -98,11 +99,12 @@ eval "$(sed '/#/d;s/^/export /' "$CONFIG")"
 PGRESTORE="${2:-${PGRESTORE:-$PGDATA}}"
 RESTORETARGETINPUT="${3:-${RESTORETARGETINPUT:-}}"
 
-# When restoring outside the normal PGDATA, use a separate PostgreSQL port.
+# When restoring outside the normal PGDATA, use a separate PostgreSQL port. Not PGPORT + 10000, 11000, 12000 or 20000:
+# PgVillage uses those for HAProxy and the stolon proxy, which can run on the same host.
 # Example:
-#   cluster1: PGPORT=5432 -> restore port 15432
-#   cluster2: PGPORT=5433 -> restore port 15433
-PGRESTOREPORT="${PGRESTOREPORT:-$((PGPORT + 10000))}"
+#   cluster1: PGPORT=5432 -> restore port 18432
+#   cluster2: PGPORT=5433 -> restore port 18433
+PGRESTOREPORT="${PGRESTOREPORT:-$((PGPORT + 13000))}"
 
 #
 # Determine which backup to fetch and, if applicable, which PITR target
